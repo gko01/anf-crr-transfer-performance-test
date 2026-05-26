@@ -24,7 +24,7 @@ anf-crr-perf-test/
 
 ## Infrastructure overview
 
-The diagram below shows all Azure resources created by `00_provision_infra.sh`.
+The diagram below shows the CRR replication topology. Measured transfer times (Southeast Asia → Malaysia West, `_10minutely` schedule, Flexible tier):
 
 ```mermaid
 graph LR
@@ -32,6 +32,14 @@ graph LR
     DST[anfcrr-dst-vol - Malaysia West]
     SRC -->|CRR replication| DST
 ```
+
+| Data size | Transfer time | Effective throughput |
+|---|---|---|
+| 100 GB | 2–8 min (avg ~4 min) | 220–860 MB/s (avg ~400 MB/s) |
+| 1 TB | 20–75 min (avg ~44 min) | 220–860 MB/s |
+| 100 TB | ~33–130 hrs (avg ~3 days) | 220–860 MB/s |
+
+> Based on 7 measured runs. Throughput varies with ANF replication pipeline load and inter-region network conditions.
 
 ### `00_provision_infra.sh` — Infrastructure Provisioner
 
