@@ -27,32 +27,16 @@ anf-crr-perf-test/
 The diagram below shows all Azure resources created by `00_provision_infra.sh`.
 
 ```mermaid
-flowchart TB
-    subgraph SRC["Southeast Asia - Source"]
-        SRC_ANF_SUB["anf-subnet 10.1.1.0/24<br>delegated: Netapp/volumes"]
-        SRC_WL_SUB["workload-subnet 10.1.2.0/24"]
-        SRC_POOL["Pool: anfcrr-src-pool<br>Flexible / Manual QoS / 1 TiB"]
-        SRC_VOL["Volume: anfcrr-src-vol<br>NFSv4.1 / 1 TiB / 128 MiB/s"]
-        SRC_NSG["NSG: anfcrr-src-nsg<br>Allow TCP 22 inbound"]
-        SRC_VM["VM: anfcrr-src-vm<br>Standard_D2s_v3 / Ubuntu 22.04"]
-
-        SRC_POOL --> SRC_VOL
-        SRC_WL_SUB --> SRC_NSG
-        SRC_NSG --> SRC_VM
-        SRC_ANF_SUB -.-> SRC_VOL
-        SRC_VOL -.->|NFS mount| SRC_VM
+flowchart LR
+    subgraph SRC["Southeast Asia  (Source)"]
+        SRC_VOL["anfcrr-src-vol\nNFSv4.1 · 1 TiB · 128 MiB/s\nRead-Write"]
     end
 
-    subgraph DST["Malaysia West - Destination"]
-        DST_ANF_SUB["anf-subnet 10.2.1.0/24<br>delegated: Netapp/volumes"]
-        DST_POOL["Pool: anfcrr-dst-pool<br>Flexible / Manual QoS / 1 TiB"]
-        DST_VOL["anfcrr-dst-vol<br>DataProtection / NFSv4.1<br>(06_setup_replication.sh)"]
-
-        DST_POOL --> DST_VOL
-        DST_ANF_SUB -.-> DST_VOL
+    subgraph DST["Malaysia West  (Destination)"]
+        DST_VOL["anfcrr-dst-vol\nNFSv4.1 · 1 TiB · 128 MiB/s\nDataProtection"]
     end
 
-    SRC_VOL -.->|06_setup_replication.sh| DST_VOL
+    SRC_VOL -->|"CRR replication\n_10minutely schedule\n~100 GB in 2–8 min"| DST_VOL
 ```
 
 ### `00_provision_infra.sh` — Infrastructure Provisioner
