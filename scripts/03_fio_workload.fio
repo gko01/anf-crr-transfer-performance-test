@@ -1,0 +1,98 @@
+; =============================================================================
+; 03_fio_workload.fio  –  Mixed FIO workload profile for ANF CRR testing
+; =============================================================================
+; Simulates three concurrent VDI workload patterns:
+;
+;   seq-write   Large sequential writes (profile backup / VHDX copy)
+;               4 jobs × 16 MB/s × 1 MB blocks  =  64 MB/s
+;
+;   rand-write  Small random writes (active session activity)
+;               4 jobs × 16 MB/s × 4 KB blocks  =  64 MB/s
+;
+;   rand-read   Small random reads (user login / profile load)
+;               no rate cap — measures peak read throughput
+;
+;   Combined write load: ~128 MB/s  (matches the 02_generate_data.sh target)
+;
+; All three sections run in PARALLEL (no stonewall).
+;
+; Usage:
+;   fio 03_fio_workload.fio
+;
+; Override any parameter on the command line, e.g.:
+;   fio 03_fio_workload.fio --directory=/mnt/anf/fio_test --runtime=600
+;
+; Prefer using the wrapper:
+;   bash 03_run_fio.sh --mount-point /mnt/anf --runtime 300
+; =============================================================================
+
+[global]
+; --- I/O engine ---
+; libaio: Linux native async I/O — best for high-throughput NFS workloads
+ioengine=libaio
+
+; direct=1: O_DIRECT bypasses the page cache, giving realistic NFS latency
+; numbers.  Without this, reads would be served from memory after the first
+; pass, masking actual NFS performance.
+direct=1
+buffered=0
+
+; --- Execution control ---
+runtime=300          ; Default test duration in seconds  (override: --runtime)
+time_based=1         ; Always run for 'runtime' seconds regardless of file size
+group_reporting=1    ; Aggregate stats across all numjobs within each section
+
+; --- File layout ---
+; Override directory on the CLI: --directory=/mnt/anf/fio_test
+directory=/mnt/anf/fio_test
+filename_format=fio_$jobname_$jobnum.$filenum
+create_on_open=1     ; Create files lazily (avoids a lengthy pre-create phase)
+
+; --- Per-second metric logs (written to CWD) ---
+write_bw_log=fio_bw        ; Bandwidth log (KB/s per interval)
+write_iops_log=fio_iops    ; IOPS log
+write_lat_log=fio_lat      ; Latency log (nanoseconds per op)
+log_avg_msec=1000           ; Aggregate each log over 1-second windows
+per_job_logs=0              ; One combined file per metric (not per job)
+
+
+; =============================================================================
+; SECTION 1 – Sequential write
+; Simulates large-file operations: profile VHDX writes, backup streams,
+; or bulk data copy.  Large blocks and moderate queue depth are optimal.
+; =============================================================================
+[seq-write]
+rw=write             ; Sequential write pattern
+bs=1m                ; 1 MB block size — efficient for large sequential I/O
+size=8g              ; Per-job working set (4 jobs → 32 GB total)
+numjobs=4            ; 4 parallel sequential writers
+iodepth=16           ; Outstanding async I/Os per job
+rate=16m             ; Per-job rate cap: 4 × 16 MB/s = 64 MB/s
+
+
+; =============================================================================
+; SECTION 2 – Random write
+; Simulates VDI active-session activity: registry writes, temp file churn,
+; browser cache updates.  Small blocks with high queue depth.
+; =============================================================================
+[rand-write]
+rw=randwrite         ; Random write pattern
+bs=4k                ; 4 KB block size — typical small random I/O
+size=4g              ; Per-job working set
+numjobs=4            ; 4 parallel random writers
+iodepth=32           ; Higher queue depth to sustain small-block throughput
+rate=16m             ; Per-job rate cap: 4 × 16 MB/s = 64 MB/s
+
+
+; =============================================================================
+; SECTION 3 – Random read
+; Simulates VDI user login: loading the roaming profile, reading AppData.
+; No rate cap — measures peak read throughput available from ANF.
+; =============================================================================
+[rand-read]
+rw=randread          ; Random read pattern
+bs=4k                ; 4 KB block size
+size=4g              ; Per-job working set
+numjobs=4            ; 4 parallel random readers
+iodepth=32           ; High queue depth for maximum IOPS throughput
+; No 'rate' cap — let ANF serve reads at maximum speed
