@@ -27,16 +27,10 @@ anf-crr-perf-test/
 The diagram below shows all Azure resources created by `00_provision_infra.sh`.
 
 ```mermaid
-flowchart LR
-    subgraph SRC["Southeast Asia  (Source)"]
-        SRC_VOL["anfcrr-src-vol\nNFSv4.1 · 1 TiB · 128 MiB/s\nRead-Write"]
-    end
-
-    subgraph DST["Malaysia West  (Destination)"]
-        DST_VOL["anfcrr-dst-vol\nNFSv4.1 · 1 TiB · 128 MiB/s\nDataProtection"]
-    end
-
-    SRC_VOL -->|"CRR replication\n_10minutely schedule\n~100 GB in 2–8 min"| DST_VOL
+graph LR
+    SRC[anfcrr-src-vol - Southeast Asia]
+    DST[anfcrr-dst-vol - Malaysia West]
+    SRC -->|CRR replication| DST
 ```
 
 ### `00_provision_infra.sh` — Infrastructure Provisioner
